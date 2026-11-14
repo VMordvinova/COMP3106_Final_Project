@@ -1,0 +1,15 @@
+# Virtual environments
+venv/
+.venv/
+env/
+.env/
+
+# Python cache files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Local environment / secrets
+.env
+.env.*
+!.env.example
