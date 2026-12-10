@@ -15,6 +15,8 @@ def main():
     parser.add_argument("--data-dir", type=Path, default=Path("data"))
     parser.add_argument("--output-dir", type=Path, default=Path("results/status_quota_comparison"))
     parser.add_argument("--seeds", type=int, nargs="+", default=SEEDS)
+    parser.add_argument("--plot-clusters", action="store_true",
+                        help="Save a PCA view of the fitted all-feature clusters for each seed")
     args = parser.parse_args()
     start = perf_counter()
     traces = load_traces(args.data_dir, include_transitions=True)
@@ -22,7 +24,18 @@ def main():
     rows = []
     with threadpool_limits(limits=1):
         for seed in args.seeds:
-            rows.extend(evaluate(traces, seed))
+            projection = []
+            trials = list(evaluate(traces, seed, projection.append if args.plot_clusters else None))
+            rows.extend(trials)
+            if args.plot_clusters:
+                from plot_clusters import fitted_cluster_figure
+
+                figures = args.output_dir / "figures"
+                figures.mkdir(parents=True, exist_ok=True)
+                output = figures / f"fitted_clusters_seed_{seed}.png"
+                figure = fitted_cluster_figure(projection[0], traces, seed, trials)
+                figure.savefig(output, dpi=150, facecolor="white")
+                print(f"Saved {output}", flush=True)
             print(f"Finished seed {seed}", flush=True)
     write_results(args.output_dir, args.seeds, rows)
 

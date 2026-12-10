@@ -5,7 +5,9 @@ import json
 from sklearn.model_selection import GroupShuffleSplit
 
 from experiment import run_sampling_experiment
-from trace_grouping import fit_groups, representation, transition_representation
+from trace_grouping import (
+    fit_clusters, fit_groups, group_ids, project_clusters, representation, transition_representation,
+)
 from trace_metrics import metrics
 from trace_sampling import STATUS_RESERVE_PERCENT
 
@@ -19,12 +21,15 @@ def split_traces(traces, seed):
     return traces.iloc[history], traces.iloc[evaluation]
 
 
-def evaluate(traces, seed):
+def evaluate(traces, seed, on_cluster_fit=None):
     train, test = split_traces(traces, seed)
     benchmarks = test.benchmark.to_numpy()
     train_x, test_x = representation(train, test)
     train_edges, test_edges = transition_representation(train, test, train_x, test_x)
-    selection_groups = fit_groups(train_x, test_x, benchmarks, 32, seed)
+    model, clusters = fit_clusters(train_x, test_x, 32, seed)
+    selection_groups = group_ids(benchmarks, clusters)
+    if on_cluster_fit is not None:
+        on_cluster_fit(project_clusters(train_x, test_x, model, clusters))
     # The finer groupings are evaluation references only.
     groups = {
         "original_32": selection_groups,

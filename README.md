@@ -21,6 +21,8 @@ python -X utf8 src/main.py --seeds 42 --output-dir results-smoke
 
 Use `--data-dir` to point to another directory of Parquet shards.
 
+Add `--plot-clusters` to save a three-panel view of the fitted all-feature clusters for each seed in the output directory's `figures/` folder. It shows cluster assignments and fitted centers, traces retained at the 10% shared byte cap, and coverage by benchmark and cluster.
+
 ## Run the demo notebook
 
 Open `project_demo.ipynb` in VS Code with its Jupyter extension or in a Jupyter interface. Select the Python environment where you installed `requirements.txt`, then run the cells from the top.

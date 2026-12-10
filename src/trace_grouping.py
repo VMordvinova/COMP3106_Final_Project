@@ -6,6 +6,7 @@ import numpy as np
 from scipy.sparse import csr_matrix, hstack
 from sklearn.cluster import MiniBatchKMeans
 from sklearn.compose import ColumnTransformer
+from sklearn.decomposition import PCA
 from sklearn.feature_extraction import DictVectorizer
 from sklearn.impute import SimpleImputer
 from sklearn.pipeline import make_pipeline
@@ -62,6 +63,26 @@ def group_ids(benchmarks, clusters):
     return np.array([codes[group] for group in groups])
 
 
-def fit_groups(train, test, benchmarks, count, seed):
+def fit_clusters(train, test, count, seed):
     model = MiniBatchKMeans(n_clusters=min(count, train.shape[0]), n_init=3, random_state=seed)
-    return group_ids(benchmarks, model.fit(train).predict(test))
+    model.fit(train)
+    return model, model.predict(test)
+
+
+def fit_groups(train, test, benchmarks, count, seed):
+    _, clusters = fit_clusters(train, test, count, seed)
+    return group_ids(benchmarks, clusters)
+
+
+def project_clusters(train, test, model, clusters):
+    """Project a fitted dense clustering into two display dimensions."""
+    if train.shape[0] == 1:
+        return np.zeros((len(clusters), 2)), np.zeros((1, 2)), clusters, np.zeros(2)
+
+    dimensions = min(2, train.shape[1])
+    pca = PCA(n_components=dimensions).fit(train)
+    padding = 2 - dimensions
+    points = np.pad(pca.transform(test), ((0, 0), (0, padding)))
+    centers = np.pad(pca.transform(model.cluster_centers_), ((0, 0), (0, padding)))
+    explained = np.pad(np.nan_to_num(pca.explained_variance_ratio_), (0, padding))
+    return points, centers, clusters, explained
