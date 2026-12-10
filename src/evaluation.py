@@ -13,10 +13,14 @@ from trace_sampling import STATUS_RESERVE_PERCENT
 SEEDS = (17, 42, 101, 202, 3106)
 
 
-def evaluate(traces, seed):
+def split_traces(traces, seed):
     splitter = GroupShuffleSplit(n_splits=1, test_size=0.30, random_state=seed)
     history, evaluation = next(splitter.split(traces, groups=traces.run_id))
-    train, test = traces.iloc[history], traces.iloc[evaluation]
+    return traces.iloc[history], traces.iloc[evaluation]
+
+
+def evaluate(traces, seed):
+    train, test = split_traces(traces, seed)
     benchmarks = test.benchmark.to_numpy()
     train_x, test_x = representation(train, test)
     train_edges, test_edges = transition_representation(train, test, train_x, test_x)
@@ -34,6 +38,22 @@ def evaluate(traces, seed):
             "retained_session_ids": test.session_id.iloc[indices].tolist(),
             **metrics(test, indices, groups),
         }
+
+
+def recover_samples(traces, seed, trials):
+    """Recover the held-out pool and selected rows from live evaluation trials."""
+    _, held_out = split_traces(traces, seed)
+    pool = held_out.set_index("session_id", verify_integrity=True)
+    samples = {}
+    for trial in trials:
+        method = trial["method"]
+        sample = pool.loc[trial["retained_session_ids"]]
+        if len(pool) != trial["traces"] or len(sample) != trial["retained_traces"]:
+            raise ValueError(f"Trace counts do not match the evaluation trial for {method}")
+        if method in samples:
+            raise ValueError(f"Expected one evaluation trial per method, got multiple for {method}")
+        samples[method] = sample
+    return pool, samples
 
 
 def write_results(output_dir, seeds, rows):

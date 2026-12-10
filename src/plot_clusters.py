@@ -7,6 +7,8 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / "results/status_quota_comparison"
+if not (RESULTS / "experiment.json").is_file():
+    RESULTS = ROOT / "results"
 
 
 def reconstruct(cache, seed, destination):
@@ -16,7 +18,8 @@ def reconstruct(cache, seed, destination):
     from sklearn.model_selection import GroupShuffleSplit
     from threadpoolctl import threadpool_limits
 
-    from main import group_ids, representation, select_sample
+    from trace_grouping import group_ids, representation
+    from trace_sampling import select_sample
 
     traces = pd.read_pickle(cache)
     train_ids, held_ids = next(GroupShuffleSplit(n_splits=1, test_size=.30, random_state=seed)

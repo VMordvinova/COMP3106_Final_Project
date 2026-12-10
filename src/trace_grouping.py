@@ -1,5 +1,7 @@
 """Build trace representations and assign benchmark-cluster groups."""
 
+from inspect import signature
+
 import numpy as np
 from scipy.sparse import csr_matrix, hstack
 from sklearn.cluster import MiniBatchKMeans
@@ -14,13 +16,28 @@ from features import BEHAVIOR, CONTEXT, NUMERIC
 
 def representation(train, test, use_context=True, use_behavior=True):
     numerical = list(NUMERIC + (BEHAVIOR if use_behavior else ()))
+    imputer_options = {}
+    if "keep_empty_features" in signature(SimpleImputer).parameters:
+        imputer_options["keep_empty_features"] = True
+    else:
+        # Older versions would drop entirely missing training columns.
+        empty = train[numerical].columns[train[numerical].isna().all()]
+        fill = dict.fromkeys(empty, 0)
+        train = train.fillna(fill)
+        test = test.fillna(fill)
+
+    encoder_options = (
+        {"sparse_output": False}
+        if "sparse_output" in signature(OneHotEncoder).parameters
+        else {"sparse": False}
+    )
     transform = ColumnTransformer([
         ("numerical", make_pipeline(
-            SimpleImputer(strategy="median", keep_empty_features=True),
+            SimpleImputer(strategy="median", **imputer_options),
             FunctionTransformer(np.log1p),
             RobustScaler(),
         ), numerical),
-        ("context", OneHotEncoder(handle_unknown="ignore", sparse_output=False),
+        ("context", OneHotEncoder(handle_unknown="ignore", **encoder_options),
          list(CONTEXT) if use_context else []),
     ])
     return transform.fit_transform(train), transform.transform(test)

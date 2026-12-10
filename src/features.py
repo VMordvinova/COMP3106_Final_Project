@@ -74,8 +74,28 @@ def behavior(spans, include_transitions=False):
     return features
 
 
+def preview_trace(shard, span_limit=4):
+    """Return a compact view of the first trace recorded in a Parquet shard."""
+    columns = [
+        "run_id", "session_id", "benchmark", "status", "success", "steps",
+        "spans.list.element.span_id", "spans.list.element.parent_span_id",
+        "spans.list.element.name", "spans.list.element.start_time",
+        "spans.list.element.end_time", "spans.list.element.attributes.gen_ai.operation.name",
+        "spans.list.element.attributes.gen_ai.response.finish_reasons",
+    ]
+    with pq.ParquetFile(shard) as parquet:
+        batch = next(parquet.iter_batches(batch_size=1, columns=columns), None)
+    if batch is None:
+        raise ValueError(f"No traces found in {shard}")
+    trace = batch.to_pylist()[0]
+    spans = sorted(filter(None, trace.pop("spans") or []),
+                   key=lambda span: span["start_time"] or "")
+    return {**trace, "span_count": len(spans), "spans": spans[:span_limit]}
+
+
 def load_traces(data_dir, include_transitions=False):
-    paths = sorted(data_dir.glob("*.parquet"))
+    """Load traces from a Parquet shard or a directory of shards."""
+    paths = [data_dir] if data_dir.is_file() else sorted(data_dir.glob("*.parquet"))
     if not paths:
         raise ValueError(f"No Parquet shards found in {data_dir}")
     rows = []

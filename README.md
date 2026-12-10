@@ -4,7 +4,7 @@ Group 100's COMP3106 F26 project evaluates how to retain a broad, diagnostically
 
 ## Run the experiment
 
-From the repository root, with the Parquet shards in `data/`:
+Use Python 3.10 or later. From the repository root, with the Parquet shards in `data/`:
 
 ```powershell
 python -m pip install -r requirements.txt
@@ -20,6 +20,14 @@ python -X utf8 src/main.py --seeds 42 --output-dir results-smoke
 ```
 
 Use `--data-dir` to point to another directory of Parquet shards.
+
+## Run the demo notebook
+
+Open `project_demo.ipynb` in VS Code with its Jupyter extension or in a Jupyter interface. Select the Python environment where you installed `requirements.txt`, then run the cells from the top.
+
+The trace preview and live run read `data/0000.parquet`. The full-dataset comparison and saved plots read the experiment JSON and figures under `results/`.
+
+The optional cluster reconstruction script, `src/plot_clusters.py`, also needs a feature cache supplied with `--cache`. Its `draw` mode reads a projection supplied with `--projection`. These inputs are separate from the notebook and main experiment.
 
 ## Experimental design
 

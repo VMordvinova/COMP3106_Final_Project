@@ -1,17 +1,20 @@
-﻿"""Plot the saved trace-sampling evaluation."""
+﻿"""Plot live and saved trace-sampling results."""
 import json
 from pathlib import Path
 
 import matplotlib
-matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.colors import TwoSlopeNorm
+from matplotlib.figure import Figure
 from matplotlib.ticker import PercentFormatter
 import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / "results/status_quota_comparison"
+if not (RESULTS / "experiment.json").is_file():
+    RESULTS = ROOT / "results"
 OUTPUT = RESULTS / "figures"
 LEADING = "status_quota_numeric_behavior"
 LABELS = {
@@ -40,6 +43,49 @@ def percent_axis(ax):
     ax.yaxis.set_major_formatter(PercentFormatter(decimals=0))
     ax.grid(axis="y", alpha=.22)
     ax.set_axisbelow(True)
+
+
+def sample_distributions(pool, samples, budget):
+    """Compare status and step counts before and after sampling."""
+    groups = {
+        "Held-out pool": pool,
+        "Random": samples["random"],
+        "All features + quota": samples["status_quota"],
+    }
+    colors = ("#66758a", COLORS["random"], COLORS["status_quota"])
+    statuses = sorted(pool["status"].fillna("Missing").unique())
+    step_bins = [-np.inf, 5, 10, 20, 50, np.inf]
+    step_labels = ["0–5", "6–10", "11–20", "21–50", "51+"]
+    step_categories = [*step_labels, "Missing"] if pool["steps"].isna().any() else step_labels
+
+    fig = Figure(figsize=(11, 4.6), constrained_layout=True)
+    FigureCanvasAgg(fig)
+    axes = fig.subplots(1, 2)
+    for index, ((name, traces), color) in enumerate(zip(groups.items(), colors)):
+        status = traces["status"].fillna("Missing")
+        steps = pd.cut(traces["steps"], bins=step_bins, labels=step_labels)
+        steps = steps.astype("object").fillna("Missing")
+        for ax, values, categories in (
+            (axes[0], status, statuses),
+            (axes[1], steps, step_categories),
+        ):
+            counts = values.value_counts().reindex(categories, fill_value=0)
+            positions = np.arange(len(categories))
+            bars = ax.barh(positions + (index - 1) * .25, counts, height=.23,
+                           color=color, label=f"{name} ({len(traces)})")
+            ax.bar_label(bars, labels=[str(count) if count else "" for count in counts],
+                         padding=3, fontsize=8)
+            ax.set_yticks(positions, categories)
+    for ax, title in zip(axes, ("Recorded status", "Execution steps per trace")):
+        ax.invert_yaxis()
+        ax.margins(x=.15)
+        ax.set_title(title, loc="left")
+        ax.set_xlabel("Traces")
+        ax.grid(axis="x", alpha=.22)
+        ax.set_axisbelow(True)
+    axes[0].legend(loc="lower left", bbox_to_anchor=(0, 1.10), ncol=3, frameon=False)
+    fig.suptitle(f"Before and after sampling · {budget}% shared byte cap", fontweight="bold")
+    return fig
 
 
 def overview(data):
@@ -170,6 +216,8 @@ def benchmark_chart(data):
 
 if __name__ == "__main__":
     import argparse
+
+    matplotlib.use("Agg")
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--skip-benchmarks", action="store_true", help="Use only the saved JSON")
