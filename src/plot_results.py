@@ -299,7 +299,6 @@ def show_saved_figures(results_dir):
     for filename in (
         "01_budget_performance.png",
         "02_status_quota.png",
-        "03_feature_ablation.png",
         "04_benchmark_allocation.png",
         "05_trace_clusters.png",
     ):
