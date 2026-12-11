@@ -296,7 +296,13 @@ def show_saved_figures(results_dir):
     from IPython.display import Image, display
 
     figure_dir = results_dir / "figures"
-    for filename in ("01_budget_performance.png", "02_status_quota.png", "04_benchmark_allocation.png"):
+    for filename in (
+        "01_budget_performance.png",
+        "02_status_quota.png",
+        "03_feature_ablation.png",
+        "04_benchmark_allocation.png",
+        "05_trace_clusters.png",
+    ):
         path = figure_dir / filename
         if path.is_file():
             display(Image(filename=str(path), width=900))
