@@ -1,6 +1,7 @@
 """Prepare held-out trace data, score sampling trials, and write results."""
 
 import json
+import logging
 from dataclasses import dataclass
 from time import perf_counter
 
@@ -17,6 +18,7 @@ from src.trace_metrics import metrics
 from src.trace_sampling import STATUS_RESERVE_PERCENT, select_sample
 
 
+logger = logging.getLogger(__name__)
 SEEDS = (17, 42, 101, 202, 3106)
 
 
@@ -28,8 +30,10 @@ def split_traces(traces, seed):
 
 def evaluate(traces, seed, on_cluster_fit=None):
     train, test = split_traces(traces, seed)
+    logger.debug("Seed %d: %d historical traces, %d held-out traces", seed, len(train), len(test))
     benchmarks = test.benchmark.to_numpy()
 
+    logger.debug("Seed %d: fitting preprocessing and the %d selection clusters", seed, DEFAULT_SELECTION_CLUSTERS)
     train_x, test_x = representation(train, test)
     train_edges, test_edges = transition_representation(train, test, train_x, test_x)
 
@@ -39,12 +43,14 @@ def evaluate(traces, seed, on_cluster_fit=None):
     if on_cluster_fit is not None:
         on_cluster_fit(project_clusters(train_x, test_x, model, clusters))
 
+    logger.debug("Seed %d: fitting the 64-cluster scoring references", seed)
     groups = {
         "original_32": selection_groups,
         "original_64": fit_groups(train_x, test_x, benchmarks, 64, seed),
         "transitions_64": fit_groups(train_edges, test_edges, benchmarks, 64, seed),
     }
 
+    logger.debug("Seed %d: evaluating sampling methods across byte caps and allocations", seed)
     for trial, indices in run_sampling_experiment(train, test, selection_groups, seed):
         yield {
             **trial,

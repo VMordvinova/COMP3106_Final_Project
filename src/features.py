@@ -2,10 +2,14 @@
 
 from itertools import pairwise
 import json
+import logging
+from time import perf_counter
 
 import pandas as pd
 import pyarrow.parquet as pq
 
+
+logger = logging.getLogger(__name__)
 
 NUMERIC = (
     "steps", "action_count", "execution_time", "total_tokens", "max_tokens",
@@ -105,8 +109,14 @@ def load_traces(data_dir, include_transitions=False):
     fields = (
         "run_id", "session_id", "success", "status", *CONTEXT, *NUMERIC[:-1],
     )
-    for path in paths:
-        for batch in pq.ParquetFile(path).iter_batches(batch_size=64):
+    for shard, path in enumerate(paths, start=1):
+        shard_start = perf_counter()
+        first_row = len(rows)
+        next_update = shard_start + 30
+        parquet = pq.ParquetFile(path)
+        total = parquet.metadata.num_rows
+        logger.info("Reading shard %d/%d: %s (%s traces)", shard, len(paths), path.name, f"{total:,}")
+        for batch in parquet.iter_batches(batch_size=64):
             for trace in batch.to_pylist():
                 row = {field: trace[field] for field in fields}
                 row.update(behavior(trace["spans"] or [], include_transitions))
@@ -115,6 +125,12 @@ def load_traces(data_dir, include_transitions=False):
                 ) + "\n"
                 row["trace_bytes"] = len(serialized.encode("utf-8"))
                 rows.append(row)
+            now = perf_counter()
+            if now >= next_update and len(rows) - first_row < total:
+                logger.info("Processed %s/%s traces from %s (%.0fs elapsed)",
+                            f"{len(rows) - first_row:,}", f"{total:,}", path.name, now - shard_start)
+                next_update = now + 30
+        logger.info("Finished %s in %.1fs", path.name, perf_counter() - shard_start)
     traces = pd.DataFrame(rows)
     if traces.session_id.duplicated().any() or traces.run_id.isna().any():
         raise ValueError("Expected unique sessions and nonmissing run IDs")

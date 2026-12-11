@@ -34,6 +34,8 @@ With the environment active and the Parquet shards in `data/`, run:
 python -m src.main
 ```
 
+The runner logs progress as it reads each shard and evaluates each seed. Add `--verbose` to see the fitting and sampling stages within each split.
+
 The experiment evaluates six sampling methods on 10,056 traces across six benchmarks. It uses five run-grouped splits, four byte caps (5%, 10%, 20%, and 30%), and two allocations. A shared cap covers the whole held-out pool. Separate caps apply the same percentage to each benchmark's own bytes. The runner writes 240 evaluations to `results/experiment.json`.
 
 ## Run the demo
