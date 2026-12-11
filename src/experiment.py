@@ -1,11 +1,15 @@
 """Run sampling methods across byte budgets and allocation scopes."""
 
+from pathlib import Path
+
 import numpy as np
-from trace_grouping import fit_groups, representation
-from trace_sampling import select_sample, select_traces
+from src.trace_grouping import fit_groups, representation
+from src.trace_sampling import select_sample, select_traces
 
 
 BUDGETS = (5, 10, 20, 30)
+DEFAULT_SELECTION_CLUSTERS = 32
+RESULTS_DIR = Path("results")
 METHOD = "status_quota"
 FEATURE_ABLATIONS = (
     ("status_quota_numeric", False, False),
@@ -14,22 +18,29 @@ FEATURE_ABLATIONS = (
 )
 
 
+def random_priorities(size, seed):
+    """Return the scores and tie-break order used by the seeded baseline."""
+    return np.random.default_rng(seed).random(size), np.random.default_rng(seed).permutation(size)
+
+
 def run_sampling_experiment(train, test, selection_groups, seed):
     """Yield each trial's settings and selected row indices in the test pool."""
     sizes = test.trace_bytes.to_numpy()
     statuses = test.status.to_numpy()
     benchmarks = test.benchmark.to_numpy()
+        # Both all-feature variants share assignments so their comparison isolates the status quota.
     variants = {
         METHOD: (selection_groups, True),
         "cluster_representatives": (selection_groups, False),
     }
     for method, use_context, use_behavior in FEATURE_ABLATIONS:
         ablation_train, ablation_test = representation(train, test, use_context, use_behavior)
-        variants[method] = (fit_groups(ablation_train, ablation_test, benchmarks, 32, seed), True)
+        groups = fit_groups(ablation_train, ablation_test, benchmarks, DEFAULT_SELECTION_CLUSTERS, seed)
+        variants[method] = (groups, True)
 
     # Reproduce the seeded random order used in the historical comparisons.
-    random_scores = np.random.default_rng(seed).random(len(test))
-    tie_break = np.random.default_rng(seed).permutation(len(test))
+    random_scores, tie_break = random_priorities(len(test), seed)
+        # The shared cap covers one pool, while separate caps are enforced within each benchmark.
     allocations = {
         "shared": [np.arange(len(test))],
         "separate": [np.flatnonzero(benchmarks == benchmark) for benchmark in np.unique(benchmarks)],
@@ -51,6 +62,7 @@ def run_sampling_experiment(train, test, selection_groups, seed):
                 for method, local in samples.items():
                     if len(local) != len(set(local)) or local_sizes[local].sum() > cap:
                         raise RuntimeError(f"Invalid sample or byte cap exceeded for {method}")
+                                        # Convert positions within this pool to positions in the full held-out split.
                     selections[method].extend(pool[local].tolist())
             for method, selected in selections.items():
                 trial = {

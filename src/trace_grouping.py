@@ -12,7 +12,7 @@ from sklearn.impute import SimpleImputer
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, RobustScaler, normalize
 
-from features import BEHAVIOR, CONTEXT, NUMERIC
+from src.features import BEHAVIOR, CONTEXT, NUMERIC
 
 
 def representation(train, test, use_context=True, use_behavior=True):
@@ -41,6 +41,7 @@ def representation(train, test, use_context=True, use_behavior=True):
         ("context", OneHotEncoder(handle_unknown="ignore", **encoder_options),
          list(CONTEXT) if use_context else []),
     ])
+        # Learn medians, scaling, and context categories from the historical split only.
     return transform.fit_transform(train), transform.transform(test)
 
 
@@ -49,6 +50,7 @@ def transition_representation(train, test, train_x, test_x):
     train_edges = vectorizer.fit_transform(train.transition_features)
     if not train_edges.shape[1]:
         return normalize(train_x), normalize(test_x)
+        # Normalize each block separately so raw transition counts do not dominate the original features.
     train_edges = normalize(train_edges)
     test_edges = normalize(vectorizer.transform(test.transition_features))
     return (
@@ -58,6 +60,7 @@ def transition_representation(train, test, train_x, test_x):
 
 
 def group_ids(benchmarks, clusters):
+        # One cluster can represent different groups in different benchmarks.
     groups = list(zip(benchmarks, clusters))
     codes = {group: index for index, group in enumerate(sorted(set(groups)))}
     return np.array([codes[group] for group in groups])
@@ -76,6 +79,7 @@ def fit_groups(train, test, benchmarks, count, seed):
 
 def project_clusters(train, test, model, clusters):
     """Project a fitted dense clustering into two display dimensions."""
+        # Keep a plottable two-axis result even when the training data cannot support two components.
     if train.shape[0] == 1:
         return np.zeros((len(clusters), 2)), np.zeros((1, 2)), clusters, np.zeros(2)
 

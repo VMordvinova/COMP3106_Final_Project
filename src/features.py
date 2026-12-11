@@ -42,12 +42,14 @@ def behavior(spans, include_transitions=False):
         span.get("attributes") or {}
         for span in sorted(filter(None, spans), key=lambda span: span.get("start_time") or "")
     ]
+        # A span can request several tools, so span-level rates and tool-level rates use different denominators.
     tool_lists = [
         requested_tools(attrs.get("gen_ai.output.messages")) for attrs in attributes
     ]
     finishes = [
         tuple(attrs.get("gen_ai.response.finish_reasons") or []) for attrs in attributes
     ]
+        # Flatten in span order to capture repetitions across span boundaries as well.
     tools = [tool for tool_list in tool_lists for tool in tool_list]
     features = {
         "llm_calls": len(attributes),
@@ -60,6 +62,7 @@ def behavior(spans, include_transitions=False):
         / max(1, len(attributes)),
         "distinct_tools": len(set(tools)),
     }
+        # The transition and error counters feed the alternate scoring reference.
     if include_transitions:
         transitions = {}
         for first, second in pairwise(tools):

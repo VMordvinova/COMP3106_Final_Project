@@ -11,7 +11,7 @@ python -m pip install -r requirements.txt
 python -X utf8 src/main.py
 ```
 
-The default run evaluates six methods across five seeds, four byte caps, and two budget allocations. It writes 240 evaluations to `results/status_quota_comparison/experiment.json`. Loading features and measuring serialized trace sizes took about 15 minutes in the latest full run. The runner does this once per invocation.
+The default run uses **32 selection clusters** and evaluates six methods across five seeds, four byte caps, and two budget allocations. It writes 240 evaluations to `results/experiment.json`. The scoring references remain fixed at 32 and 64 clusters for comparability across runs.
 
 To run one seed and write to a separate directory:
 
@@ -27,9 +27,11 @@ Add `--plot-clusters` to save a three-panel view of the fitted all-feature clust
 
 Open `project_demo.ipynb` in VS Code with its Jupyter extension or in a Jupyter interface. Select the Python environment where you installed `requirements.txt`, then run the cells from the top.
 
-The trace preview and live run read `data/0000.parquet`. The full-dataset comparison and saved plots read the experiment JSON and figures under `results/`.
+Project modules can be imported as `src` from the repository root, for example `from src.evaluation import run_demo`. To use the same imports from another directory, install the package with `python -m pip install -e .` from the repository root.
 
-The optional cluster reconstruction script, `src/plot_clusters.py`, also needs a feature cache supplied with `--cache`. Its `draw` mode reads a projection supplied with `--projection`. These inputs are separate from the notebook and main experiment.
+The trace preview and live run read `data/0000.parquet`. The full-dataset comparison reads the saved experiment and figures from `results/`.
+
+Run `python -X utf8 src/plot_results.py` to regenerate the saved-results plots. For Figure 05, run `python -X utf8 src/plot_clusters.py reconstruct` with a matching feature cache supplied through `--cache`, then run `python -X utf8 src/plot_clusters.py draw`. Both scripts use `results/` by default and accept `--results-dir`. The default projection is `.venv/cluster_projection.npz`; use `--projection` for an explicit path.
 
 ## Experimental design
 
@@ -49,10 +51,9 @@ Each trace costs the UTF-8 byte length of its complete compact JSON record, incl
 
 ## Latest results
 
-At the **10% shared byte cap**, numerical + behaviour with the status quota retained **62.0% of held-out failures**, covered **88.9% of all trace groups** under the original 64-cluster reference, and covered **100% of observed diagnostic statuses**. Random sampling reached **10.3% failure recall**, **72.7% all-trace group coverage**, and **73.3% status coverage**.
+At the 10% shared byte cap, numerical + behaviour with the quota retained 62.0% of recorded failures and covered 82.6% of failure groups and 88.9% of all trace groups. Random achieved 10.3%, 59.9%, and 72.7%, respectively. In the matched all-features comparison, the quota increased diagnostic-status coverage from 66.7% to 100.0%, while failure recall changed from 62.3% to 62.1%.
 
-The quota ablation isolates the effect of reserving space for diagnostic statuses. At the same cap, adding the quota to the full-feature model raised status coverage from **66.7% to 100%**, while failure recall changed from **62.3% to 62.1%**. Cluster coverage measures diversity in the recorded trace features and serves as a proxy for diagnostic diversity.
-
-- [Results summary and findings](results/status_quota_comparison/summary.md)
-- [Per-split metrics and retained session IDs](results/status_quota_comparison/experiment.json)
-- [Experiment runner](src/main.py)
+- [Reference tables](results/status_quota_comparison/reference_tables.md)
+- [Full per-split results](results/experiment.json)
+- [Figures](results/figures/)
+- [Experiment summary](results/status_quota_comparison/summary.md)
